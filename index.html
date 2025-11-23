@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tomato Disease Detection AI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header Section -->
+        <header class="header">
+            <div class="header-content">
+                <h1> Tomato Disease Detection AI</h1>
+                <p class="subtitle">Upload a tomato leaf image for instant disease diagnosis</p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Upload Section -->
+            <section id="upload-section" class="upload-section">
+                <div class="upload-card">
+                    <div class="upload-area" id="upload-area">
+                        <div class="upload-icon">📸</div>
+                        <h3>Drop your image here</h3>
+                        <p>or click to browse</p>
+                        <input type="file" id="file-input" accept="image/*" hidden>
+                        <button class="btn btn--primary" id="browse-btn">Browse Files</button>
+                    </div>
+                    <div id="preview-area" class="preview-area hidden">
+                        <img id="image-preview" src="" alt="Preview">
+                        <button class="btn btn--secondary" id="change-image-btn">Change Image</button>
+                        <button class="btn btn--primary" id="detect-btn">Detect Disease</button>
+                    </div>
+                </div>
+                <div class="instructions">
+                    <h4>Instructions</h4>
+                    <ul>
+                        <li>Upload a clear image of a tomato leaf</li>
+                        <li>Supported formats: JPG, PNG, WebP</li>
+                        <li>Best results with well-lit, close-up images</li>
+                        <li>Image will be automatically resized to 299x299</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Loading Section -->
+            <section id="loading-section" class="loading-section hidden">
+                <div class="loading-card">
+                    <div class="tomato-loader">
+                        <div class="tomato">
+                            <div class="tomato-body"></div>
+                            <div class="tomato-leaf leaf-1"></div>
+                            <div class="tomato-leaf leaf-2"></div>
+                            <div class="tomato-leaf leaf-3"></div>
+                        </div>
+                    </div>
+                    <h3 class="loading-text">Analyzing your tomato leaf...</h3>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill"></div>
+                    </div>
+                    <p class="loading-subtext">Our AI is examining the leaf for disease patterns</p>
+                </div>
+            </section>
+
+            <!-- Results Section -->
+            <section id="results-section" class="results-section hidden">
+                <div class="results-card">
+                    <div class="results-header">
+                        <h2>Diagnosis Results</h2>
+                        <button class="btn btn--outline" id="new-scan-btn">New Scan</button>
+                    </div>
+                    <div class="result-main">
+                        <div class="result-icon" id="result-icon">🍅</div>
+                        <h3 class="result-label" id="result-label">Loading...</h3>
+                        <div class="confidence-badge" id="confidence-badge">--% Confidence</div>
+                    </div>
+                    <div class="probabilities">
+                        <h4>Detailed Probabilities</h4>
+                        <div id="probabilities-list" class="probabilities-list"></div>
+                    </div>
+                    <div class="recommendations" id="recommendations">
+                        <h4>Recommendations</h4>
+                        <p id="recommendation-text"></p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Settings Section -->
+            <section class="settings-section">
+                <details class="settings-details">
+                    <summary> Advanced Settings</summary>
+                    <div class="settings-content">
+                        <div class="form-group">
+                            <label for="class-labels" class="form-label">Disease Class Labels (comma-separated)</label>
+                            <textarea id="class-labels" class="form-control" rows="3">Healthy, Early Blight, Late Blight, Septoria Leaf Spot, Target Spot</textarea>
+                            <button class="btn btn--sm btn--secondary" id="update-labels-btn">Update Labels</button>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Backend API Endpoint</label>
+                            <input type="text" id="api-endpoint" class="form-control" value="http://localhost:5000/predict" placeholder="http://localhost:5000/predict">
+                        </div>
+                        <div class="demo-mode">
+                            <label>
+                                <input type="checkbox" id="demo-mode" checked>
+                                <span>Demo Mode (Simulated Results)</span>
+                            </label>
+                            <p class="help-text">Uncheck to use real backend API</p>
+                        </div>
+                    </div>
+                </details>
+            </section>
+
+            <!-- Documentation Section -->
+            <section class="docs-section">
+                <details class="docs-details">
+                    <summary> Backend Setup Documentation</summary>
+                    <div class="docs-content">
+                        <h3>Flask Backend Setup</h3>
+                        
+                        <h4>1. Install Dependencies</h4>
+                        <pre><code>pip install flask flask-cors tensorflow numpy pillow</code></pre>
+                        
+                        <h4>2. Create Flask Server (app.py)</h4>
+                        <pre><code>from flask import Flask, request, jsonify
+from flask_cors import CORS
+import tensorflow as tf
+from tensorflow.keras.preprocessing.image import img_to_array
+from PIL import Image
+import numpy as np
+import io
+
+app = Flask(__name__)
+CORS(app)  # Enable CORS for frontend
+
+# Load model once at startup
+model = None
+class_labels = ['Healthy', 'Early Blight', 'Late Blight', 
+                'Septoria Leaf Spot', 'Target Spot']
+
+@app.before_first_request
+def load_model():
+    global model
+    model = tf.keras.models.load_model('tomato_disease_detection_model.h5')
+    print("Model loaded successfully!")
+
+@app.route('/predict', methods=['POST'])
+def predict():
+    try:
+        # Get image from request
+        if 'image' not in request.files:
+            return jsonify({'error': 'No image provided'}), 400
+        
+        file = request.files['image']
+        
+        # Read and preprocess image
+        img = Image.open(io.BytesIO(file.read()))
+        img = img.resize((299, 299))
+        img_array = img_to_array(img)
+        img_array = img_array / 255.0
+        img_array = np.expand_dims(img_array, axis=0)
+        
+        # Make prediction
+        predictions = model.predict(img_array)
+        predicted_class = int(np.argmax(predictions, axis=-1)[0])
+        confidence = float(predictions[0][predicted_class])
+        
+        # Format probabilities
+        probabilities = {
+            class_labels[i]: float(predictions[0][i]) 
+            for i in range(len(class_labels))
+        }
+        
+        return jsonify({
+            'predicted_class': class_labels[predicted_class],
+            'confidence': confidence,
+            'probabilities': probabilities
+        })
+    
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+if __name__ == '__main__':
+    app.run(debug=True, port=5000)</code></pre>
+                        
+                        <h4>3. Run the Server</h4>
+                        <pre><code>python app.py</code></pre>
+                        
+                        <h4>4. Test the API</h4>
+                        <pre><code>curl -X POST -F "image=@Tomato.jpg" http://localhost:5000/predict</code></pre>
+                        
+                        <h4>5. Connect Frontend</h4>
+                        <p>In the Advanced Settings above, uncheck "Demo Mode" and ensure the API endpoint is set to your Flask server URL.</p>
+                        
+                        <div class="note">
+                            <strong>Note:</strong> Make sure your <code>tomato_disease_detection_model.h5</code> file is in the same directory as <code>app.py</code>
+                        </div>
+                    </div>
+                </details>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>&copy; 2025 Tomato Disease Detection AI | Powered by TensorFlow &amp; Keras</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
